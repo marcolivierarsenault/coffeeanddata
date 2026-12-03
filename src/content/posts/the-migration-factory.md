@@ -15,7 +15,7 @@ I got tired of data migrations that drag on for a year. So I built a small facto
 
 Every data platform I have worked on carries a backlog of migrations: move these tables to the new storage format, rename those metrics, repoint the last readers of a deprecated view. It is tedious rather than hard, and it always has the same shape: find everything that depends on the thing, change it, prove nothing moved for the people reading it, get the owner to merge, clean up.
 
-What usually happens is that a platform team writes a very good document, sends a thousand-row to-do list to a hundred data engineers, and waits. A year later, 60% is done and the rest is "in progress".
+What usually happens is that a platform team writes a very good document, sends a long to-do list to every data team that owns a piece of it, and waits. A year later, 60% is done and the rest is "in progress".
 
 The part that made me think a factory was possible is that the work is repetitive but the **decision** is not. Nobody wants to spend a day repointing a model and diffing two tables, but everybody wants to be the one who says "yes, this is right, merge it". The goal was never to remove humans, only to move them to the one place where they add something.
 
@@ -48,7 +48,7 @@ So the reconciliation gate runs the old and the new query itself and only then l
 
 What took the longest to get right is **where** the proof happens. A table diff tells you what changed. It cannot tell you whether anyone noticed, because aggregation does not preserve small differences linearly. A row-level diff can be noisy while the metric is identical, or perfectly clean while the metric moves. The factory walks down to the **leaves** (the metric in the catalog, the dashboard tile, the export that leaves the warehouse), recomputes those both ways and reports in the reader's units: "2 of 7 tiles move by 0.4% on 3 days, here is why, here is who notices."
 
-This is the same thing I wrote about in [PR reviews for SQL code](/PR-reviews-for-SQL-code) five years ago: review the result before the code. AI made it a lot easier to produce code that needs a review, and changed nothing about what a good review looks like.
+This is the same thing I wrote about in [PR reviews for SQL code](/PR-reviews-for-SQL-code/) five years ago: review the result before the code. AI made it a lot easier to produce code that needs a review, and changed nothing about what a good review looks like.
 
 ## The PR nobody could read
 
@@ -64,7 +64,7 @@ The first cold reader failed the PR on any phrase it could not interpret, and mo
 
 I also had to beat the question habit out of the agents. An early PR had seven items of the form "Owner's call on X?" and "Do you accept Y?". A reviewer who gets seven questions does not review.
 
-So the rule is: make the call a careful engineer would make, write it down under "Decisions I made" with the alternative you rejected and how to overturn it, and move on. The only things that may become a question for a human are a published number with no policy in the brief, a change outside the repo, or production access. Even those are phrased as a decision with an opt-out ("I set X. Reply 'use Y' to change it."). A PR proceeds with those and only holds on something that would break a reader or lose data. The gates cannot tell whether a change is acceptable to the people who read the number; only its owner can. So the owner still clicks merge, and for a pure rename that is a thirty-second read of the first screen.
+So the rule is: make the call a careful engineer would make, write it down under "Decisions I made" with the alternative you rejected and how to overturn it, and move on. The only things that may become a question for a human are a published number with no policy in the brief, a change outside the repo, or production access. Even those arrive as a proposed default with an opt-out ("I set X. Reply 'use Y' to change it."), and none of it takes effect until a human merges the PR. The gates cannot tell whether a change is acceptable to the people who read the number; only its owner can. So the owner still clicks merge, and for a pure rename that is a thirty-second read of the first screen.
 
 The other half of that rule is that the next steps go to the **asset owner** instead of coming back to the migration team. If the agent cannot do a step from where it sits, it writes the owner a runbook line with the command instead of "migration owner, please handle".
 
@@ -74,13 +74,13 @@ Merging is not the end: the old table still exists, readers have not moved, the 
 
 ## Staying on the PR
 
-Opening a good PR turned out to be the easy half. A PR sits for days: CI goes red because the branch fell behind main, the review bot posts findings, a reviewer asks a question. The first loop noticed some of this and ignored the rest, and the first outside user watched CI fail on a stale branch and asked whether it was supposed to fix that.
+Opening a good PR turned out to be the easy half. A PR sits for days: CI goes red because the branch fell behind main, the review bot posts findings, a reviewer asks a question. The first loop noticed some of this and ignored the rest, and the first user watched CI fail on a stale branch and asked whether it was supposed to fix that.
 
 Now every open PR is read at most every five minutes and the factory reacts. CI red on a stale branch means merge main and re-run, no agent involved. A real failure gets a worker with the log excerpt, three attempts per commit, then it asks. Every human comment gets an answer in its thread, and every branch gets main merged in every twelve hours. There is also one status comment per PR, edited in place, that says what the factory is doing ("CI red on lint: a worker is fixing it (round 1 of 3)"), which is the sign of life people were missing. It still never merges, never requests reviewers and never resolves a human's thread.
 
-## What it cost, and what it caught
+## What it caught
 
-Numbers from the first migration, rounded: about 35 metrics to rename and rebuild, each a PR. A PR cost the factory on the order of $50 to $150 in agent time plus a few dollars of warehouse queries. <!-- MARC: a parenthetical on how that compares with an engineer-day, if you want to make the point --> The gates sent back roughly one revision in three, most of them deserved: a number claimed identical that was not, a downstream reader the worker had not found, a description that said "no change for readers" above a chart that moved. The reviews from the code owners were short. That was the goal.
+Numbers from the first migration, rounded: about 35 metrics to rename and rebuild, each a PR. The gates sent back roughly one revision in three, most of them deserved: a number claimed identical that was not, a downstream reader the worker had not found, a description that said "no change for readers" above a chart that moved. The reviews from the code owners were short. That was the goal.
 
 What did not go well: the first wave of PRs had to be closed and redone after the format changed, agents sometimes took the slow path when a fast one existed, and I spent a lot of my own time answering "the loop is not converging" questions before CI and bot rounds stopped counting against the gate rounds. I also learned that a review bot will find edge cases in your edge-case handling for five rounds in a row, and that it is usually right.
 
