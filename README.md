@@ -96,12 +96,10 @@ GitHub Actions (`.github/workflows/`):
 - **`check.yml`** (pull requests):
   - `npm ci` and `npm run verify`
   - then an external link check with lychee
-  - plus SonarQube
   - The built site is saved as the `coffeeanddata-preview` artifact and uploaded to staging (see below).
 - **`merge.yml`** (push to `main`):
   - the same verify and external-link jobs
   - then deploys `dist/` with the official `actions/upload-pages-artifact` and `actions/deploy-pages`. Deployment runs only if both checks pass.
-  - SonarQube runs alongside.
 
 ### Staging (PR previews)
 
